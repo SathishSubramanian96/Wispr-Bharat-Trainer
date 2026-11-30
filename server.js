@@ -122,4 +122,4 @@ app.get('/api/questions-live', async (req,res)=>{
   }catch(e){ res.json(LOCAL_Q); }
 });
 
-app.listen(PORT, ()=>console.log(`Wispr Bharat Running on ${PORT}`));
+app.listen(PORT, '0.0.0.0', ()=>console.log(`Wispr Bharat Running on ${PORT}`));
