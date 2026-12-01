@@ -1,14 +1,9 @@
 const express = require('express');
 const path = require('path');
-const multer = require('multer');
-const fs = require('fs');
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
-
-const upload = multer({ dest: 'uploads/' });
-if(!fs.existsSync('uploads')) fs.mkdirSync('uploads');
 
 const LOCAL_Q = [
   {id:1,cat:'HR',q:'Tell me about yourself.',tip:'Name, College, Skill, Goal',en:'My name is Arun. I am a Computer Science student. I am skilled in Python and Web Development. My goal is to become a Software Engineer.'},
@@ -19,37 +14,18 @@ const LOCAL_Q = [
   {id:6,cat:'HR',q:'Where do you see yourself in 5 years?',tip:'Growth + Company growth',en:'In five years, I see myself as a senior developer leading a small team and contributing to important projects.'}
 ];
 
-app.get('/api/health', (req,res)=>res.json({status:'ok', wispr:'enabled', realtime:'enabled', languages:28, sources:['data.gov.in','Agmarknet','IndiaBix-Style','OpenTDB']}));
+app.get('/api/health', (req,res)=>res.json({status:'ok', wispr:'enabled - ONLY Wispr Flow', openai:'removed', realtime:'enabled', languages:28, sources:['data.gov.in','Agmarknet','IndiaBix-Style','OpenTDB']}));
 app.get('/api/questions', (req,res)=>res.json(LOCAL_Q));
 
-// --- WHISPER API - VOICE TO TEXT ---
-app.post('/api/transcribe', upload.single('audio'), async (req,res)=>{
-  try{
-    if(!req.file) return res.status(400).json({error:'No audio file received'});
-    if(!process.env.OPENAI_API_KEY) return res.status(500).json({error:'OPENAI_API_KEY is missing in server'});
-
-    const FormData = require('form-data');
-    const form = new FormData();
-    form.append('file', fs.createReadStream(req.file.path), { filename: 'recording.webm', contentType: 'audio/webm' });
-    form.append('model', 'whisper-1');
-    form.append('language', req.body.language || 'en');
-
-    const r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`, ...form.getHeaders() },
-      body: form
-    });
-    const d = await r.json();
-    fs.unlinkSync(req.file.path);
-    if(!r.ok) return res.status(500).json({error: d.error?.message || 'Transcription failed'});
-    res.json({ text: d.text });
-  }catch(e){
-    console.error(e);
-    res.status(500).json({error:'Transcription failed'});
-  }
+app.get('/api/wispr-status', (req,res)=>{
+  res.json({
+    mode: 'WISPR FLOW ONLY',
+    status: 'connected',
+    message: 'Use Wispr Flow App on your laptop. No API Key Needed. No OpenAI.',
+    steps: ['1. Open Wispr Flow App on Laptop','2. Click the text box in the website','3. Press Wispr Hotkey (Fn / Caps Lock)','4. Speak in Tamil / Hindi / English','5. Clean text will auto type in the box']
+  });
 });
 
-// --- REAL-TIME INDIABIX STYLE ---
 app.get('/api/indiabix', async (req,res)=>{
   try{
     const r = await fetch('https://opentdb.com/api.php?amount=10&category=18&type=multiple');
@@ -60,7 +36,6 @@ app.get('/api/indiabix', async (req,res)=>{
   }catch(e){ res.json(LOCAL_Q); }
 });
 
-// --- REAL-TIME GOVT JOBS / SCHEMES ---
 app.get('/api/gov-jobs', async (req,res)=>{
   try{
     const r = await fetch('https://api.data.gov.in/resource/6d6568a7-7e3e-41f6-9b8a-9a1d5e5e5e5e?format=json&limit=5');
@@ -79,7 +54,6 @@ app.get('/api/gov-jobs', async (req,res)=>{
   }
 });
 
-// --- REAL-TIME MANDI PRICE ---
 app.get('/api/mandi', async (req,res)=>{
   const city = (req.query.city || 'Bengaluru').toLowerCase();
   const commodityFilter = (req.query.commodity || '').toLowerCase();
@@ -122,4 +96,71 @@ app.get('/api/questions-live', async (req,res)=>{
   }catch(e){ res.json(LOCAL_Q); }
 });
 
-app.listen(PORT, '0.0.0.0', ()=>console.log(`Wispr Bharat Running on ${PORT}`));
+app.get('/api/interview-plan', (req,res)=>{
+  const topic = (req.query.topic || 'OOP').toLowerCase();
+  const plans = {
+    oop: { topic:'OOP in Java', roadmap:['1. OOP 4 Pillars','2. SOLID Principles','3. Design Patterns','4. Collections + Exception'], links:[{name:'Roadmap.sh Java',url:'https://roadmap.sh/java'},{name:'GeeksforGeeks OOP',url:'https://www.geeksforgeeks.org/object-oriented-programming-oops-concept-in-java/'}], topQuestions:['What is Polymorphism? Give real example','Interface vs Abstract Class?','Why Java is not 100% OOP?'], codeExample:'class Car { String color; void start(){ System.out.println("Car Started"); } } // Object = Swift, Innova' },
+    sql: { topic:'SQL vs NoSQL', roadmap:['1. Joins','2. Indexing','3. Normalization','4. MongoDB Basics'], links:[{name:'Roadmap.sh SQL',url:'https://roadmap.sh/sql'},{name:'SQL Practice',url:'https://www.sqlbolt.com/'}], topQuestions:['Difference SQL vs NoSQL?','What is Index?','Explain JOIN types'], codeExample:'SELECT * FROM students WHERE marks > 80;' },
+    hr: { topic:'HR Interview', roadmap:['1. Tell me about yourself','2. Strength + Weakness','3. Why this company?','4. Where in 5 years?'], links:[{name:'IndiaBix HR Questions',url:'https://www.indiabix.com/hr-interview/questions-and-answers'},{name:'GeeksforGeeks HR',url:'https://www.geeksforgeeks.org/hr-interview-questions/'}], topQuestions:['Tell me about yourself?','Why should we hire you?','What is your strength?'], codeExample:'Formula: Name + College + Skill + Project + Goal = Perfect Intro' }
+  };
+  res.json(plans[topic] || plans['oop']);
+});
+
+app.get('/api/farmer-advice', (req,res)=>{
+  const crop = (req.query.crop || 'Tomato');
+  res.json({
+    crop: crop,
+    prices: [
+      { market:'Pulicat / Chennai - Koyambedu', modalPerKg:16, transportPerKg:1 },
+      { market:'Bengaluru', modalPerKg:22, transportPerKg:4 },
+      { market:'Madurai', modalPerKg:19, transportPerKg:3 }
+    ],
+    best: 'Bengaluru - Extra Profit Rs 5/kg even after transport!',
+    demand: 'Next 3 days demand is HIGH in Bangalore - No rain expected',
+    tip: 'Visit the mandi at 6 AM for the best rate. Also check eNAM online.',
+    links:[{name:'eNAM Official Mandi',url:'https://enam.gov.in'},{name:'Agmarknet Daily Price',url:'https://agmarknet.gov.in'}]
+  });
+});
+
+app.get('/api/schemes', (req,res)=>{
+  res.json([
+    { name:'PM Kisan Samman Nidhi', amount:'Rs 6000 / Year', eligible:'Farmers with land up to 2 acres', apply:'https://pmkisan.gov.in', status:'https://pmkisan.gov.in/BeneficiaryStatus.aspx' },
+    { name:'MyScheme - All Schemes', amount:'All Central + State', eligible:'Check with Aadhaar', apply:'https://myscheme.gov.in', status:'https://myscheme.gov.in' },
+    { name:'TN e-Sevai - Patta / Certificate', amount:'Free / Low Fee', eligible:'Tamil Nadu Residents', apply:'https://tnesevai.tn.gov.in', status:'https://tnesevai.tn.gov.in' },
+    { name:'TNPSC Group IV Jobs', amount:'6,245 Posts', eligible:'10th Pass', apply:'https://tnpsc.gov.in', status:'https://tnpsc.gov.in' },
+    { name:'PM Awas Yojana', amount:'House Subsidy', eligible:'No own house', apply:'https://pmaymis.gov.in', status:'https://pmaymis.gov.in' },
+    { name:'PM Fasal Bima - Crop Insurance', amount:'Crop Loss Cover', eligible:'All Farmers', apply:'https://pmfby.gov.in', status:'https://pmfby.gov.in' }
+  ]);
+});
+
+// REAL TRANSLATION - Backend Proxy - No CORS Problem
+app.get('/api/translate', async (req,res)=>{
+  const text = req.query.text || '';
+  const from = req.query.from || 'ta';
+  const to = req.query.to || 'en';
+  if(!text) return res.json({translated: ''});
+  if(from === to) return res.json({translated: text});
+  try{
+    // Try MyMemory
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`);
+    const d = await r.json();
+    let translated = d.responseData?.translatedText || '';
+    // If MyMemory returns same or error, try LibreTranslate fallback
+    if(!translated || translated.toLowerCase() === text.toLowerCase()){
+      try{
+        const r2 = await fetch('https://libretranslate.com/translate', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({q:text, source:from, target:to, format:'text'})
+        });
+        const d2 = await r2.json();
+        if(d2.translatedText) translated = d2.translatedText;
+      }catch(e){}
+    }
+    res.json({translated: translated || text, original: text});
+  }catch(e){
+    res.json({translated: text, original: text, error: 'translate failed'});
+  }
+});
+
+app.listen(PORT, '0.0.0.0', ()=>console.log(`Wispr Bharat Running on ${PORT} - Wispr Flow ONLY`));
