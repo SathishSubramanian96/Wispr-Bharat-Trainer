@@ -5,3 +5,6 @@ services:
       - "3000:3000"
     environment:
       - PORT=3000
+      # No secret keys needed - Wispr Flow ONLY
+      # No OPENAI_API_KEY - REMOVED
+    restart: unless-stopped
